@@ -203,3 +203,41 @@ class WorkflowRun(Base):
     state_json = Column(Text, nullable=False)
     created_at = Column(DateTime, default=utcnow, nullable=False)
     updated_at = Column(DateTime, default=utcnow, onupdate=utcnow, nullable=False)
+
+
+class EvidenceItem(Base):
+    __tablename__ = "evidence_items"
+
+    id = Column(String(64), primary_key=True, index=True)
+    investigation_id = Column(String(64), nullable=False, index=True)
+    owner_id = Column(Integer, ForeignKey("users.id"), nullable=False, index=True)
+    organization = Column(String(255), nullable=True)
+    evidence_type = Column(String(64), nullable=False)
+    source_attribution = Column(String(255), nullable=False)
+    raw_content = Column(Text, nullable=False)
+    sha256_hash = Column(String(64), nullable=False)
+    created_at = Column(DateTime, default=utcnow, nullable=False)
+
+    custody_events = relationship(
+        "ChainOfCustodyEvent",
+        back_populates="evidence",
+        cascade="all, delete-orphan",
+    )
+
+
+class ChainOfCustodyEvent(Base):
+    __tablename__ = "chain_of_custody_events"
+
+    id = Column(Integer, primary_key=True, index=True)
+    evidence_id = Column(
+        String(64), ForeignKey("evidence_items.id"), nullable=False, index=True
+    )
+    actor_id = Column(Integer, ForeignKey("users.id"), nullable=False)
+    actor_email = Column(String(255), nullable=False)
+    action_type = Column(String(32), nullable=False)  # COLLECTION | REGISTRATION | ACCESS | TRANSFER | VERIFICATION | EXPORT
+    previous_hash = Column(String(64), nullable=True)
+    current_hash = Column(String(64), nullable=False)
+    notes = Column(Text, nullable=True)
+    created_at = Column(DateTime, default=utcnow, nullable=False)
+
+    evidence = relationship("EvidenceItem", back_populates="custody_events")

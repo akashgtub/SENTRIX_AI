@@ -9,6 +9,7 @@ from fastapi.security import OAuth2PasswordRequestForm
 from sqlalchemy.orm import Session
 
 from app.api.agents import router as agents_router
+from app.api.evidence import router as evidence_router
 from app.api.investigations_analysis import router as analysis_router
 from app.api.orchestration import router as orchestration_router
 from app.config import CORS_ORIGINS
@@ -119,6 +120,7 @@ app.add_middleware(
 app.include_router(orchestration_router)
 app.include_router(agents_router)
 app.include_router(analysis_router)
+app.include_router(evidence_router)
 
 
 # ---------------------------------------------------------------------------
