@@ -1,8 +1,8 @@
 "use client";
 
 import React, { useEffect, useState } from "react";
-import { Play, RefreshCw, AlertCircle, CheckCircle2, Clock } from "lucide-react";
-import { apiFetch } from "@/lib/api";
+import { Play, RefreshCw, AlertCircle, CheckCircle2, Clock, Download } from "lucide-react";
+import { apiFetch, getToken } from "@/lib/api";
 import { Card, CardHeader } from "@/components/ui/Card";
 import { Badge } from "@/components/ui/Badge";
 
@@ -35,6 +35,22 @@ export function OrchestrationPanel({
   useEffect(() => {
     loadRuns();
   }, []);
+
+  const handleDownloadPdf = async (invId: string) => {
+    const base = process.env.NEXT_PUBLIC_API_URL || "http://localhost:8000";
+    const token = getToken();
+    const res = await fetch(`${base}/api/investigations/${invId}/report/pdf`, {
+      headers: token ? { Authorization: `Bearer ${token}` } : {},
+    });
+    if (!res.ok) return;
+    const blob = await res.blob();
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `${invId}_report.pdf`;
+    a.click();
+    URL.revokeObjectURL(url);
+  };
 
   const handleRun = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -154,6 +170,15 @@ export function OrchestrationPanel({
                     </td>
                     <td className="py-3 px-3 text-[#526863]">
                       {r.error_details ?? "Completed"}
+                      {r.execution_status === "COMPLETED" && (
+                        <button
+                          type="button"
+                          onClick={() => handleDownloadPdf(r.investigation_id)}
+                          className="ml-3 inline-flex items-center gap-1 text-[#124E4A] font-semibold hover:underline cursor-pointer"
+                        >
+                          <Download className="w-3 h-3" /> PDF
+                        </button>
+                      )}
                     </td>
                   </tr>
                 ))

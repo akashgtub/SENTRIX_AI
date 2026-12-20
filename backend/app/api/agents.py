@@ -7,6 +7,7 @@ from sqlalchemy.orm import Session
 from app.agents.registry import agent_registry
 from app.database import get_db
 from app.models import AgentExecution, Investigation, User
+from app.providers.manager import provider_manager
 from app.security import require_investigator_or_admin
 
 router = APIRouter(prefix="/api/agents", tags=["agents"])
@@ -24,6 +25,11 @@ def list_agents(_: User = Depends(require_investigator_or_admin)):
 @router.get("/health")
 def agents_health(_: User = Depends(require_investigator_or_admin)):
     return agent_registry.health()
+
+
+@router.get("/providers/health")
+def providers_health(_: User = Depends(require_investigator_or_admin)):
+    return provider_manager.health()
 
 
 @router.get("/executions")

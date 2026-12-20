@@ -3,12 +3,13 @@ from typing import Any, Dict, List, Optional
 from sqlalchemy.orm import Session
 
 from app.agents.base import BaseAgent
+from app.providers.manager import provider_manager
 
 
 class ThreatIntelligenceAgent(BaseAgent):
     agent_id = "threat_intelligence_agent"
     name = "Threat Intelligence Agent"
-    description = "Assesses IPs, domains, URLs, and emails using local heuristics and pluggable threat feeds."
+    description = "Assesses IPs, domains, URLs, and emails using live or local threat intelligence providers."
 
     def _run(
         self,
@@ -22,14 +23,15 @@ class ThreatIntelligenceAgent(BaseAgent):
 
         assessments = []
         for ind in indicators:
+            ind_type = ind.get("type", "")
+            val = ind.get("value", "")
+            provider_results = provider_manager.lookup_indicator(ind_type, val)
             assessments.append(
                 {
-                    "indicator": ind.get("value"),
-                    "type": ind.get("type"),
-                    "provider": "LocalHeuristicProvider",
-                    "simulated": True,
-                    "classification": "Suspicious — Pending External Feed",
-                    "evidence_note": "No verified external threat feed hit; requires human review.",
+                    "indicator": val,
+                    "type": ind_type,
+                    "provider_results": provider_results,
+                    "classification": "Assessed — Requires Human Review",
                 }
             )
 
@@ -38,7 +40,7 @@ class ThreatIntelligenceAgent(BaseAgent):
                 "assessments": assessments,
                 "total_assessed": len(assessments),
             },
-            "confidence": 0.6,
+            "confidence": 0.75 if assessments else 0.5,
             "evidence_refs": [a["indicator"] or "" for a in assessments],
             "inference_mode": "deterministic",
         }
