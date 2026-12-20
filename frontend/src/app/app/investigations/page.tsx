@@ -1,3 +1,14 @@
-import InvestigationsPage from "@/app/investigations/page";
+"use client";
 
-export default InvestigationsPage;
+import React from "react";
+import InvestigationsPage from "@/app/investigations/page";
+import { OrchestrationPanel } from "@/components/orchestration/OrchestrationPanel";
+
+export default function AppInvestigationsPage() {
+  return (
+    <div>
+      <InvestigationsPage />
+      <OrchestrationPanel allowRun={true} />
+    </div>
+  );
+}

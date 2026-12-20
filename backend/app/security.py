@@ -57,8 +57,11 @@ def get_current_user(
         raise credentials_exception
 
     user = db.query(User).filter(User.email == email).first()
-    if user is None or not user.is_active:
-        raise credentials_exception
+    if user is None or not user.is_active or user.status != "ACTIVE":
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Account is pending administrator approval or deactivated.",
+        )
     return user
 
 

@@ -96,3 +96,62 @@ def test_complaint_persistence_indicator_extraction_and_historical_search(
     matches = hist.json()
     assert len(matches) >= 1
     assert matches[0]["origin"] == "Internal Historical Complaint"
+
+
+def test_investigator_signup_pending_approval_and_admin_approval_flow(
+    client: TestClient,
+):
+    # 1. Register new investigator
+    signup_res = client.post(
+        "/api/auth/signup",
+        json={
+            "full_name": "New Investigator",
+            "email": "new.inv@sentrix.ai",
+            "password": "StrongPass123",
+            "organization": "Cyber Unit",
+        },
+    )
+    assert signup_res.status_code == 201, signup_res.text
+    created = signup_res.json()
+    assert created["role"] == "INVESTIGATOR"
+    assert created["status"] == "PENDING"
+    assert created["is_active"] is False
+
+    # 2. Duplicate registration is rejected
+    dup_res = client.post(
+        "/api/auth/signup",
+        json={
+            "full_name": "Duplicate",
+            "email": "new.inv@sentrix.ai",
+            "password": "StrongPass123",
+        },
+    )
+    assert dup_res.status_code == 400
+
+    # 3. Pending user cannot log in
+    pending_login = client.post(
+        "/api/auth/login",
+        data={"username": "new.inv@sentrix.ai", "password": "StrongPass123"},
+    )
+    assert pending_login.status_code == 403
+
+    # 4. Admin approves the pending user
+    admin_token = get_token(client, "admin@sentrix.ai", "AdminPass123!")
+    approve_res = client.patch(
+        f"/api/admin/users/{created['id']}",
+        headers={"Authorization": f"Bearer {admin_token}"},
+        json={"status": "ACTIVE"},
+    )
+    assert approve_res.status_code == 200
+    assert approve_res.json()["status"] == "ACTIVE"
+    assert approve_res.json()["is_active"] is True
+
+    # 5. Approved investigator can now log in and access investigator APIs
+    inv_token = get_token(client, "new.inv@sentrix.ai", "StrongPass123")
+    me_res = client.get(
+        "/api/auth/me",
+        headers={"Authorization": f"Bearer {inv_token}"},
+    )
+    assert me_res.status_code == 200
+    assert me_res.json()["role"] == "INVESTIGATOR"
+

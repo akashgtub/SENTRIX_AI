@@ -70,7 +70,11 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     setMobileMenuOpen,
   } = usePlatform();
 
-  const isPublicRoute = pathname === "/login" || pathname === "/";
+  const isPublicRoute =
+    pathname === "/login" ||
+    pathname === "/admin/login" ||
+    pathname === "/signup" ||
+    pathname === "/";
   const isAdminRoute = pathname.startsWith("/admin");
 
   const [authUser, setAuthUser] = useState<AuthUser | null>(null);
@@ -93,6 +97,10 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       .then((user) => {
         if (isAdminRoute && user.role !== "ADMIN") {
           router.replace("/app");
+          return;
+        }
+        if (pathname.startsWith("/app") && user.role === "ADMIN") {
+          router.replace("/admin");
           return;
         }
         setAuthUser(user);

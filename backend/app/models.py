@@ -26,6 +26,8 @@ class User(Base):
     full_name = Column(String(255), nullable=False)
     hashed_password = Column(String(512), nullable=False)
     role = Column(String(32), nullable=False, default="INVESTIGATOR")  # ADMIN | INVESTIGATOR
+    organization = Column(String(255), nullable=True)
+    status = Column(String(32), nullable=False, default="ACTIVE")  # PENDING | ACTIVE | DEACTIVATED
     is_active = Column(Boolean, default=True, nullable=False)
     created_at = Column(DateTime, default=utcnow, nullable=False)
 
@@ -186,3 +188,18 @@ class AuditLog(Base):
     target = Column(String(255), nullable=True)
     details = Column(Text, nullable=True)
     created_at = Column(DateTime, default=utcnow, nullable=False)
+
+
+class WorkflowRun(Base):
+    __tablename__ = "workflow_runs"
+
+    workflow_id = Column(String(64), primary_key=True, index=True)
+    investigation_id = Column(String(64), nullable=False, index=True)
+    user_id = Column(Integer, ForeignKey("users.id"), nullable=False, index=True)
+    organization = Column(String(255), nullable=True)
+    execution_status = Column(String(32), nullable=False, default="PENDING")
+    current_step = Column(String(64), nullable=False, default="START")
+    error_details = Column(Text, nullable=True)
+    state_json = Column(Text, nullable=False)
+    created_at = Column(DateTime, default=utcnow, nullable=False)
+    updated_at = Column(DateTime, default=utcnow, onupdate=utcnow, nullable=False)

@@ -12,6 +12,7 @@ interface UserRecord {
   email: string;
   full_name: string;
   role: string;
+  status: string;
   is_active: boolean;
 }
 
@@ -50,10 +51,10 @@ export default function AdminUsersPage() {
     }
   };
 
-  const toggleActive = async (u: UserRecord) => {
+  const setStatus = async (u: UserRecord, status: "ACTIVE" | "DEACTIVATED") => {
     await apiFetch(`/api/admin/users/${u.id}`, {
       method: "PATCH",
-      body: JSON.stringify({ is_active: !u.is_active }),
+      body: JSON.stringify({ status }),
     });
     loadUsers();
   };
@@ -140,15 +141,34 @@ export default function AdminUsersPage() {
                   </Badge>
                 </td>
                 <td className="py-3 px-4">
-                  <Badge variant={u.is_active ? "teal" : "red"}>
-                    {u.is_active ? "Active" : "Deactivated"}
+                  <Badge
+                    variant={
+                      u.status === "ACTIVE"
+                        ? "teal"
+                        : u.status === "PENDING"
+                        ? "amber"
+                        : "red"
+                    }
+                  >
+                    {u.status}
                   </Badge>
                 </td>
-                <td className="py-3 px-4">
+                <td className="py-3 px-4 space-x-3">
+                  {u.status === "PENDING" && (
+                    <button
+                      type="button"
+                      onClick={() => setStatus(u, "ACTIVE")}
+                      className="text-xs font-semibold text-[#124E4A] hover:underline cursor-pointer"
+                    >
+                      Approve
+                    </button>
+                  )}
                   <button
                     type="button"
-                    onClick={() => toggleActive(u)}
-                    className="text-xs font-medium text-[#124E4A] hover:underline cursor-pointer"
+                    onClick={() =>
+                      setStatus(u, u.is_active ? "DEACTIVATED" : "ACTIVE")
+                    }
+                    className="text-xs font-medium text-[#526863] hover:text-[#124E4A] hover:underline cursor-pointer"
                   >
                     {u.is_active ? "Deactivate" : "Activate"}
                   </button>

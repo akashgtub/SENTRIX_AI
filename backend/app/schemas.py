@@ -9,8 +9,17 @@ class UserOut(BaseModel):
     email: str
     full_name: str
     role: str
+    organization: Optional[str] = None
+    status: str
     is_active: bool
     created_at: datetime
+
+
+class SignupRequest(BaseModel):
+    full_name: str = Field(min_length=2, max_length=255)
+    email: str
+    password: str = Field(min_length=8)
+    organization: Optional[str] = None
 
 
 class UserCreate(BaseModel):
@@ -23,6 +32,7 @@ class UserCreate(BaseModel):
 class UserUpdate(BaseModel):
     full_name: Optional[str] = None
     role: Optional[str] = None
+    status: Optional[str] = None
     is_active: Optional[bool] = None
 
 

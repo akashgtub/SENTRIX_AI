@@ -1,17 +1,26 @@
 "use client";
 
 import React, { useState } from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { Shield, Lock, Mail, AlertCircle } from "lucide-react";
+import {
+  Shield,
+  Lock,
+  Mail,
+  Eye,
+  EyeOff,
+  AlertCircle,
+} from "lucide-react";
 import { setAuthSession } from "@/lib/api";
 
 const API_BASE =
   process.env.NEXT_PUBLIC_API_URL || "http://localhost:8000";
 
-export default function LoginPage() {
+export default function InvestigatorLoginPage() {
   const router = useRouter();
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
+  const [showPassword, setShowPassword] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
 
@@ -21,7 +30,7 @@ export default function LoginPage() {
     setLoading(true);
     try {
       const body = new URLSearchParams();
-      body.append("username", email);
+      body.append("username", email.trim());
       body.append("password", password);
 
       const res = await fetch(`${API_BASE}/api/auth/login`, {
@@ -43,26 +52,30 @@ export default function LoginPage() {
         router.push("/app");
       }
     } catch (err: unknown) {
-      setError(err instanceof Error ? err.message : "Login failed");
+      setError(err instanceof Error ? err.message : "Sign-in failed");
     } finally {
       setLoading(false);
     }
   };
 
   return (
-    <div className="min-h-screen bg-[#F5F0E6] flex items-center justify-center px-4">
+    <div className="min-h-screen bg-[#F5F0E6] flex items-center justify-center px-4 py-10">
       <div className="w-full max-w-md bg-white rounded-2xl border border-[#D5E0DA] shadow-sm p-8">
-        <div className="flex items-center gap-3 mb-6">
-          <div className="w-11 h-11 rounded-xl bg-[#124E4A] text-white flex items-center justify-center">
+        <div className="flex items-center gap-3 mb-2">
+          <div className="w-11 h-11 rounded-xl bg-[#DCE8E2] text-[#124E4A] flex items-center justify-center">
             <Shield className="w-6 h-6" />
           </div>
           <div>
+            <span className="text-[11px] font-semibold uppercase tracking-wider text-[#526863]">
+              Investigator Portal
+            </span>
             <h1 className="text-xl font-bold text-[#124E4A]">SENTRIX AI</h1>
-            <p className="text-xs text-[#526863]">
-              Cyber Intelligence Platform Sign-In
-            </p>
           </div>
         </div>
+        <p className="text-xs text-[#526863] mb-6">
+          Sign in to access cybercrime complaints, indicator analysis, and
+          investigation workspaces.
+        </p>
 
         {error && (
           <div className="mb-4 p-3 rounded-lg bg-[#FEE2E2] text-[#991B1B] text-xs flex items-center gap-2">
@@ -96,13 +109,25 @@ export default function LoginPage() {
             <div className="relative">
               <Lock className="w-4 h-4 text-[#526863] absolute left-3.5 top-1/2 -translate-y-1/2" />
               <input
-                type="password"
+                type={showPassword ? "text" : "password"}
                 required
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
                 placeholder="••••••••"
-                className="w-full pl-10 pr-4 py-2.5 rounded-lg border border-[#D5E0DA] text-sm focus:outline-none focus:border-[#124E4A]"
+                className="w-full pl-10 pr-10 py-2.5 rounded-lg border border-[#D5E0DA] text-sm focus:outline-none focus:border-[#124E4A]"
               />
+              <button
+                type="button"
+                onClick={() => setShowPassword(!showPassword)}
+                className="absolute right-3 top-1/2 -translate-y-1/2 text-[#526863] hover:text-[#124E4A]"
+                aria-label={showPassword ? "Hide password" : "Show password"}
+              >
+                {showPassword ? (
+                  <EyeOff className="w-4 h-4" />
+                ) : (
+                  <Eye className="w-4 h-4" />
+                )}
+              </button>
             </div>
           </div>
 
@@ -114,6 +139,21 @@ export default function LoginPage() {
             {loading ? "Signing in..." : "Sign In"}
           </button>
         </form>
+
+        <div className="mt-6 pt-4 border-t border-[#DCE8E2] flex items-center justify-between text-xs text-[#526863]">
+          <Link
+            href="/signup"
+            className="font-semibold text-[#124E4A] hover:underline"
+          >
+            Create an Account
+          </Link>
+          <Link
+            href="/admin/login"
+            className="font-medium text-[#526863] hover:text-[#124E4A] hover:underline"
+          >
+            Admin Login
+          </Link>
+        </div>
       </div>
     </div>
   );

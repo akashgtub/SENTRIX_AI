@@ -1,3 +1,4 @@
+import re
 from contextlib import asynccontextmanager
 from datetime import datetime, timezone
 from typing import List, Optional
@@ -7,6 +8,8 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.security import OAuth2PasswordRequestForm
 from sqlalchemy.orm import Session
 
+from app.api.agents import router as agents_router
+from app.api.orchestration import router as orchestration_router
 from app.config import CORS_ORIGINS
 from app.database import Base, SessionLocal, engine, get_db
 from app.models import (
@@ -32,6 +35,7 @@ from app.schemas import (
     IntelligenceSourceCreate,
     IntelligenceSourceOut,
     InvestigationOut,
+    SignupRequest,
     TokenResponse,
     UserCreate,
     UserOut,
@@ -111,23 +115,59 @@ app.add_middleware(
     allow_methods=["*"],
     allow_headers=["*"],
 )
+app.include_router(orchestration_router)
+app.include_router(agents_router)
 
 
 # ---------------------------------------------------------------------------
 # Auth Endpoints
 # ---------------------------------------------------------------------------
+@app.post("/api/auth/signup", response_model=UserOut, status_code=201)
+def signup(payload: SignupRequest, db: Session = Depends(get_db)):
+    email = payload.email.strip().lower()
+    if not re.match(r"^[^@\s]+@[^@\s]+\.[^@\s]+$", email):
+        raise HTTPException(status_code=400, detail="Invalid email format.")
+    if len(payload.password) < 8 or not re.search(r"[A-Za-z]", payload.password) or not re.search(r"\d", payload.password):
+        raise HTTPException(
+            status_code=400,
+            detail="Password must be at least 8 characters and include a letter and a number.",
+        )
+    if db.query(User).filter(User.email == email).first():
+        raise HTTPException(status_code=400, detail="Email is already registered.")
+
+    user = User(
+        email=email,
+        full_name=payload.full_name.strip(),
+        hashed_password=hash_password(payload.password),
+        role="INVESTIGATOR",
+        organization=payload.organization.strip() if payload.organization else None,
+        status="PENDING",
+        is_active=False,
+    )
+    db.add(user)
+    log_audit(db, email, "INVESTIGATOR", "REGISTER_INVESTIGATOR", target=email)
+    db.commit()
+    db.refresh(user)
+    return user
+
+
 @app.post("/api/auth/login", response_model=TokenResponse)
 def login(
     form_data: OAuth2PasswordRequestForm = Depends(),
     db: Session = Depends(get_db),
 ):
-    user = db.query(User).filter(User.email == form_data.username).first()
+    user = db.query(User).filter(User.email == form_data.username.strip().lower()).first()
     if not user or not verify_password(form_data.password, user.hashed_password):
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail="Invalid email or password.",
         )
-    if not user.is_active:
+    if user.status == "PENDING":
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Account is pending administrator approval.",
+        )
+    if not user.is_active or user.status == "DEACTIVATED":
         raise HTTPException(
             status_code=status.HTTP_403_FORBIDDEN,
             detail="User account is deactivated.",
@@ -218,9 +258,16 @@ def admin_update_user(
         if payload.role not in ("ADMIN", "INVESTIGATOR"):
             raise HTTPException(status_code=400, detail="Invalid role.")
         user.role = payload.role
+    if payload.status is not None:
+        if payload.status not in ("PENDING", "ACTIVE", "DEACTIVATED"):
+            raise HTTPException(status_code=400, detail="Invalid status.")
+        user.status = payload.status
+        user.is_active = payload.status == "ACTIVE"
     if payload.is_active is not None:
         user.is_active = payload.is_active
-    log_audit(db, admin.email, admin.role, "UPDATE_USER", target=user.email)
+        user.status = "ACTIVE" if payload.is_active else "DEACTIVATED"
+    action = "APPROVE_USER" if user.status == "ACTIVE" else "UPDATE_USER"
+    log_audit(db, admin.email, admin.role, action, target=user.email)
     db.commit()
     db.refresh(user)
     return user
