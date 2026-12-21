@@ -9,10 +9,13 @@ from fastapi.security import OAuth2PasswordRequestForm
 from sqlalchemy.orm import Session
 
 from app.api.agents import router as agents_router
+from app.api.correlation import router as correlation_router
 from app.api.evidence import router as evidence_router
+from app.api.explainable import router as explainable_router
+from app.api.timeline import router as timeline_router
 from app.api.investigations_analysis import router as analysis_router
 from app.api.orchestration import router as orchestration_router
-from app.config import CORS_ORIGINS
+from app.config import CORS_ORIGINS, ENVIRONMENT
 from app.database import Base, SessionLocal, engine, get_db
 from app.models import (
     AgentExecution,
@@ -74,6 +77,8 @@ def log_audit(
 
 
 def seed_initial_users(db: Session):
+    if ENVIRONMENT == "production":
+        return
     if db.query(User).count() == 0:
         admin = User(
             email="admin@sentrix.ai",
@@ -121,6 +126,15 @@ app.include_router(orchestration_router)
 app.include_router(agents_router)
 app.include_router(analysis_router)
 app.include_router(evidence_router)
+app.include_router(correlation_router)
+app.include_router(timeline_router)
+app.include_router(explainable_router)
+
+
+@app.get("/api/health")
+def public_health(db: Session = Depends(get_db)):
+    db.execute(__import__("sqlalchemy").text("SELECT 1"))
+    return {"status": "ok", "database": "connected", "environment": ENVIRONMENT}
 
 
 # ---------------------------------------------------------------------------

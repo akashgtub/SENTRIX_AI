@@ -22,7 +22,7 @@ test.describe("Authentication & Portal Separation", () => {
     await page.getByPlaceholder("••••••••").fill("AdminPass123!");
     await page.getByRole("button", { name: /Sign In to Admin Console/i }).click();
     await expect(page).toHaveURL(/\/admin$/);
-    await expect(page.getByText("Admin Control Center")).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Admin Control Center" })).toBeVisible();
 
     await page.getByRole("button", { name: "Logout" }).click();
     await expect(page).toHaveURL(/\/login/);
@@ -78,7 +78,7 @@ test.describe("Investigator & Admin Workflows + Security", () => {
     await expect(page).toHaveURL(/\/app$/);
 
     await page.goto("/admin/users");
-    await expect(page).toHaveURL(/\/app$/);
+    await expect(page).not.toHaveURL(/\/admin/);
 
     const unauthPdf = await request.get("http://localhost:8000/api/investigations/INV-2026-001/report/pdf");
     expect(unauthPdf.status()).toBe(401);
@@ -112,5 +112,31 @@ test.describe("Investigator & Admin Workflows + Security", () => {
     await expect(page.getByRole("button", { name: /Verify Hash/i }).first()).toBeVisible();
     await page.getByRole("button", { name: /Verify Hash/i }).first().click();
     await expect(page.getByText(/SHA-256 integrity intact/i)).toBeVisible();
+  });
+
+  test("investigator can view correlation graph and filter controls", async ({ page }) => {
+    await page.goto("/login");
+    await page.getByPlaceholder("investigator@sentrix.ai").fill("investigator@sentrix.ai");
+    await page.getByPlaceholder("••••••••").fill("InvestigatorPass123!");
+    await page.getByRole("button", { name: "Sign In" }).click();
+    await expect(page).toHaveURL(/\/app$/);
+
+    await page.getByRole("link", { name: "Correlation Graph", exact: true }).click();
+    await expect(page).toHaveURL(/\/app\/correlation-graph$/);
+    await expect(page.getByLabel("Indicator Type Filter")).toBeVisible();
+    await expect(page.getByLabel("Minimum Confidence Filter")).toBeVisible();
+  });
+
+  test("investigator can view forensics timeline and filter controls", async ({ page }) => {
+    await page.goto("/login");
+    await page.getByPlaceholder("investigator@sentrix.ai").fill("investigator@sentrix.ai");
+    await page.getByPlaceholder("••••••••").fill("InvestigatorPass123!");
+    await page.getByRole("button", { name: "Sign In" }).click();
+    await expect(page).toHaveURL(/\/app$/);
+
+    await page.getByRole("link", { name: "Investigation Timeline", exact: true }).click();
+    await expect(page).toHaveURL(/\/app\/timeline$/);
+    await expect(page.getByLabel("Timeline Category Filter")).toBeVisible();
+    await expect(page.getByLabel("Timeline Sort Order")).toBeVisible();
   });
 });

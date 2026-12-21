@@ -1,6 +1,9 @@
 import os
 
+ENVIRONMENT = os.getenv("SENTRIX_ENVIRONMENT", "development").lower()
 SECRET_KEY = os.getenv("SENTRIX_SECRET_KEY", "sentrix-dev-secret-change-in-prod")
+if ENVIRONMENT == "production" and SECRET_KEY == "sentrix-dev-secret-change-in-prod":
+    raise RuntimeError("SENTRIX_SECRET_KEY must be set in production.")
 ALGORITHM = "HS256"
 ACCESS_TOKEN_EXPIRE_MINUTES = int(
     os.getenv("SENTRIX_ACCESS_TOKEN_EXPIRE_MINUTES", "480")

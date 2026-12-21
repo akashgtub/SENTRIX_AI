@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useCallback, useEffect, useState } from "react";
 import {
   ReactFlow,
   Background,
@@ -10,8 +10,9 @@ import {
   Edge,
 } from "@xyflow/react";
 import "@xyflow/react/dist/style.css";
-import { GitFork, Info, AlertTriangle } from "lucide-react";
+import { GitFork, Info, AlertTriangle, RefreshCw } from "lucide-react";
 import { usePlatform } from "@/context/PlatformContext";
+import { apiFetch } from "@/lib/api";
 import { PageHeader } from "@/components/ui/PageHeader";
 import { Card, CardHeader } from "@/components/ui/Card";
 import { Badge } from "@/components/ui/Badge";
@@ -19,161 +20,166 @@ import { EmptyState } from "@/components/ui/EmptyState";
 
 interface CorrelationNodeData extends Record<string, unknown> {
   label: string;
-  entityType: "Complaint" | "Incident" | "Domain" | "URL" | "IP" | "Email";
+  entityType: string;
   evidence: string;
   relationshipNote: string;
+  confidence?: number;
+  verificationStatus?: string;
+  sourceAttribution?: string;
 }
 
-const DEMO_NODES: Node<CorrelationNodeData>[] = [
-  {
-    id: "cmp-412",
-    position: { x: 40, y: 60 },
-    data: {
-      label: "Complaint CMP-2026-0412",
-      entityType: "Complaint",
-      evidence: "Targeted Banking Credential Phishing Campaign (2026-12-18).",
-      relationshipNote: "Primary incoming complaint under investigation.",
-    },
-    style: {
-      background: "#124E4A",
-      color: "#FFFFFF",
-      border: "2px solid #0D3B38",
-      borderRadius: "10px",
-      padding: "10px 14px",
-      fontSize: "12px",
-      fontWeight: 600,
-    },
-  },
-  {
-    id: "cmp-409",
-    position: { x: 40, y: 260 },
-    data: {
-      label: "Historical CMP-2026-0409",
-      entityType: "Incident",
-      evidence: "Executive Payroll Redirect Attempt (2026-12-15).",
-      relationshipNote:
-        "Potential relationship with CMP-2026-0412 via shared IP 198.51.100.42.",
-    },
-    style: {
-      background: "#DCE8E2",
-      color: "#124E4A",
-      border: "2px solid #124E4A",
-      borderRadius: "10px",
-      padding: "10px 14px",
-      fontSize: "12px",
-      fontWeight: 600,
-    },
-  },
-  {
-    id: "dom-1",
-    position: { x: 320, y: 20 },
-    data: {
-      label: "secure-verify-billing-portal[.]example",
-      entityType: "Domain",
-      evidence: "Extracted from CMP-2026-0412. Passive WHOIS: newly registered.",
-      relationshipNote: "Resolves to shared IP 198.51.100.42.",
-    },
-    style: {
-      background: "#FFFFFF",
-      color: "#102A27",
-      border: "2px solid #124E4A",
-      borderRadius: "8px",
-      padding: "8px 12px",
-      fontSize: "11px",
-    },
-  },
-  {
-    id: "eml-1",
-    position: { x: 320, y: 120 },
-    data: {
-      label: "billing-alert@secure-verify-billing-portal[.]example",
-      entityType: "Email",
-      evidence: "Sender address reported by victim in CMP-2026-0412.",
-      relationshipNote: "Uses the same deceptive domain.",
-    },
-    style: {
-      background: "#FFFFFF",
-      color: "#102A27",
-      border: "2px dashed #526863",
-      borderRadius: "8px",
-      padding: "8px 12px",
-      fontSize: "11px",
-    },
-  },
-  {
-    id: "dom-2",
-    position: { x: 320, y: 280 },
-    data: {
-      label: "payroll-update-portal[.]example",
-      entityType: "Domain",
-      evidence: "Referenced in historical complaint CMP-2026-0409.",
-      relationshipNote: "Also resolves to IP 198.51.100.42.",
-    },
-    style: {
-      background: "#FFFFFF",
-      color: "#102A27",
-      border: "2px solid #124E4A",
-      borderRadius: "8px",
-      padding: "8px 12px",
-      fontSize: "11px",
-    },
-  },
-  {
-    id: "ip-1",
-    position: { x: 620, y: 150 },
-    data: {
-      label: "IP: 198.51.100.42",
-      entityType: "IP",
-      evidence:
-        "Shared hosting IPv4 address observed in both CMP-2026-0412 and CMP-2026-0409.",
-      relationshipNote:
-        "Shared indicator suggests a potential infrastructure relationship — NOT proof of a common perpetrator.",
-    },
-    style: {
-      background: "#FEF3C7",
-      color: "#92400E",
-      border: "2px solid #D97706",
-      borderRadius: "9999px",
-      padding: "10px 16px",
-      fontSize: "12px",
-      fontWeight: 700,
-    },
-  },
-];
+interface ApiNode {
+  id: string;
+  node_type: string;
+  label: string;
+  confidence_score: number;
+  verification_status: string;
+  source_attribution: string;
+  evidence_ref: string;
+}
 
-const DEMO_EDGES: Edge[] = [
-  { id: "e1", source: "cmp-412", target: "dom-1", label: "contains" },
-  { id: "e2", source: "cmp-412", target: "eml-1", label: "sender" },
-  { id: "e3", source: "dom-1", target: "ip-1", label: "resolves to" },
-  { id: "e4", source: "cmp-409", target: "dom-2", label: "contains" },
-  { id: "e5", source: "dom-2", target: "ip-1", label: "resolves to" },
-];
+interface ApiEdge {
+  id: string;
+  source: string;
+  target: string;
+  relationship_type: string;
+  confidence_score: number;
+  verification_status: string;
+  explanation: string;
+}
+
+const NODE_COLORS: Record<string, { bg: string; color: string; border: string }> = {
+  Investigation: { bg: "#124E4A", color: "#FFFFFF", border: "#0D3B38" },
+  IP: { bg: "#FEF3C7", color: "#92400E", border: "#D97706" },
+  Domain: { bg: "#FFFFFF", color: "#102A27", border: "#124E4A" },
+  URL: { bg: "#DCE8E2", color: "#124E4A", border: "#124E4A" },
+  Email: { bg: "#FFFFFF", color: "#102A27", border: "#526863" },
+  FileHash: { bg: "#E0F2FE", color: "#075985", border: "#0284C7" },
+};
 
 export default function CorrelationGraphPage() {
   const { demoMode } = usePlatform();
+  const [nodes, setNodes] = useState<Node<CorrelationNodeData>[]>([]);
+  const [edges, setEdges] = useState<Edge[]>([]);
+  const [indicatorType, setIndicatorType] = useState("All");
+  const [minConfidence, setMinConfidence] = useState("0");
+  const [loading, setLoading] = useState(false);
   const [selectedNode, setSelectedNode] =
     useState<Node<CorrelationNodeData> | null>(null);
+
+  const loadGraph = useCallback(async () => {
+    if (demoMode) return;
+    setLoading(true);
+    try {
+      const params = new URLSearchParams();
+      if (indicatorType !== "All") params.set("indicator_type", indicatorType);
+      params.set("min_confidence", minConfidence);
+      const res = await apiFetch<{ nodes: ApiNode[]; edges: ApiEdge[] }>(
+        `/api/correlation/graph?${params.toString()}`
+      );
+      const rfNodes: Node<CorrelationNodeData>[] = res.nodes.map((n, idx) => {
+        const styleCfg = NODE_COLORS[n.node_type] || NODE_COLORS.Domain;
+        return {
+          id: n.id,
+          position: { x: (idx % 4) * 240 + 40, y: Math.floor(idx / 4) * 130 + 40 },
+          data: {
+            label: n.label,
+            entityType: n.node_type,
+            evidence: `Evidence Ref: ${n.evidence_ref}`,
+            relationshipNote: `Source: ${n.source_attribution}`,
+            confidence: n.confidence_score,
+            verificationStatus: n.verification_status,
+            sourceAttribution: n.source_attribution,
+          },
+          style: {
+            background: styleCfg.bg,
+            color: styleCfg.color,
+            border: `2px solid ${styleCfg.border}`,
+            borderRadius: "10px",
+            padding: "8px 12px",
+            fontSize: "11px",
+            fontWeight: 600,
+          },
+        };
+      });
+      const rfEdges: Edge[] = res.edges.map((e) => ({
+        id: e.id,
+        source: e.source,
+        target: e.target,
+        label: `${e.relationship_type} (${e.verification_status})`,
+        animated: e.verification_status === "INFERRED",
+      }));
+      setNodes(rfNodes);
+      setEdges(rfEdges);
+    } catch {
+      setNodes([]);
+      setEdges([]);
+    } finally {
+      setLoading(false);
+    }
+  }, [demoMode, indicatorType, minConfidence]);
+
+  useEffect(() => {
+    loadGraph();
+  }, [loadGraph]);
 
   return (
     <div>
       <PageHeader
         title="Correlation Graph"
-        description="Interactive relationship map across complaints, historical incidents, and digital indicators. Click any node to inspect supporting evidence."
+        description="Interactive relationship map across investigations, indicators, and SHA-256 evidence. Click any node to inspect supporting evidence."
       />
 
-      {!demoMode ? (
+      {/* Filter Bar */}
+      <Card className="p-4 mb-6 flex flex-wrap items-center gap-3">
+        <select
+          aria-label="Indicator Type Filter"
+          value={indicatorType}
+          onChange={(e) => setIndicatorType(e.target.value)}
+          className="px-3 py-2 rounded-lg border border-[#D5E0DA] bg-white text-sm"
+        >
+          <option value="All">All Indicator Types</option>
+          <option value="IP">IP Address</option>
+          <option value="Domain">Domain</option>
+          <option value="URL">URL</option>
+          <option value="Email">Email</option>
+          <option value="FileHash">File Hash</option>
+        </select>
+
+        <select
+          aria-label="Minimum Confidence Filter"
+          value={minConfidence}
+          onChange={(e) => setMinConfidence(e.target.value)}
+          className="px-3 py-2 rounded-lg border border-[#D5E0DA] bg-white text-sm"
+        >
+          <option value="0">All Confidence Levels</option>
+          <option value="0.5">Confidence ≥ 50%</option>
+          <option value="0.7">Confidence ≥ 70%</option>
+          <option value="0.9">Confidence ≥ 90%</option>
+        </select>
+
+        <button
+          type="button"
+          onClick={loadGraph}
+          className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg text-sm font-medium bg-[#124E4A] text-white hover:bg-[#0D3B38] cursor-pointer"
+        >
+          <RefreshCw className="w-4 h-4" /> Refresh Graph
+        </button>
+      </Card>
+
+      {!loading && nodes.length === 0 ? (
         <EmptyState
           icon={GitFork}
           title="No Correlation Graph Data"
-          description="Correlation graphs are generated when multiple complaints or historical incidents share digital indicators. Enable Demo Mode to explore an interactive example."
+          description="Submit complaints or register evidence to populate the live correlation graph."
         />
       ) : (
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
           <Card className="lg:col-span-2 overflow-hidden">
             <div className="h-[520px] w-full bg-[#F5F0E6]/40">
               <ReactFlow
-                nodes={DEMO_NODES}
-                edges={DEMO_EDGES}
+                nodes={nodes}
+                edges={edges}
                 onNodeClick={(_, node) =>
                   setSelectedNode(node as Node<CorrelationNodeData>)
                 }
@@ -192,31 +198,38 @@ export default function CorrelationGraphPage() {
           <Card className="flex flex-col justify-between">
             <div>
               <CardHeader
-                title="Evidence Inspection Panel"
+                title="Intelligence Details Panel"
                 subtitle="Select a node to view provenance"
               />
               <div className="p-5">
                 {selectedNode ? (
                   <div className="space-y-4">
-                    <div>
-                      <Badge variant="teal">
-                        {selectedNode.data.entityType}
-                      </Badge>
-                      <h3 className="text-sm font-bold text-[#102A27] mt-2 break-all">
-                        {selectedNode.data.label}
-                      </h3>
+                    <div className="flex items-center gap-2 flex-wrap">
+                      <Badge variant="teal">{selectedNode.data.entityType}</Badge>
+                      {selectedNode.data.verificationStatus && (
+                        <Badge
+                          variant={
+                            selectedNode.data.verificationStatus === "VERIFIED"
+                              ? "sage"
+                              : "amber"
+                          }
+                        >
+                          {selectedNode.data.verificationStatus}
+                        </Badge>
+                      )}
                     </div>
-
+                    <h3 className="text-sm font-bold text-[#102A27] break-all">
+                      {selectedNode.data.label}
+                    </h3>
                     <div className="p-3 rounded-lg bg-[#F5F0E6] border border-[#D5E0DA] text-xs">
                       <span className="font-semibold text-[#124E4A] block mb-1">
                         Supporting Evidence
                       </span>
                       {selectedNode.data.evidence}
                     </div>
-
                     <div className="p-3 rounded-lg bg-[#DCE8E2]/60 border border-[#C2D1CA] text-xs">
                       <span className="font-semibold text-[#124E4A] block mb-1">
-                        Relationship Context
+                        Source Attribution
                       </span>
                       {selectedNode.data.relationshipNote}
                     </div>

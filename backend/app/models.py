@@ -241,3 +241,17 @@ class ChainOfCustodyEvent(Base):
     created_at = Column(DateTime, default=utcnow, nullable=False)
 
     evidence = relationship("EvidenceItem", back_populates="custody_events")
+
+
+class FindingReview(Base):
+    __tablename__ = "finding_reviews"
+
+    id = Column(Integer, primary_key=True, index=True)
+    finding_id = Column(String(64), nullable=False, index=True)
+    investigation_id = Column(String(64), nullable=False, index=True)
+    reviewer_id = Column(Integer, ForeignKey("users.id"), nullable=False)
+    reviewer_email = Column(String(255), nullable=False)
+    decision = Column(String(32), nullable=False)  # ACCEPTED | REJECTED | NEEDS_REVIEW
+    reason = Column(Text, nullable=False)
+    notes = Column(Text, nullable=True)
+    created_at = Column(DateTime, default=utcnow, nullable=False)
