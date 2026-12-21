@@ -1,0 +1,21 @@
+services:
+  - type: web
+    name: sentrix-backend
+    runtime: docker
+    dockerfilePath: ./backend/Dockerfile
+    dockerContext: ./backend
+    plan: free
+    healthCheckPath: /api/health
+    envVars:
+      - key: SENTRIX_ENVIRONMENT
+        value: production
+      - key: SENTRIX_SECRET_KEY
+        sync: false
+      - key: SENTRIX_DATABASE_URL
+        sync: false
+      - key: SENTRIX_CORS_ORIGINS
+        sync: false
+      - key: VIRUSTOTAL_API_KEY
+        sync: false
+      - key: ABUSEIPDB_API_KEY
+        sync: false
